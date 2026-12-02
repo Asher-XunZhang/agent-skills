@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+dist/
+coverage/
+*.log
+*.sqlite*
+*.db
+*.key
+*.pem

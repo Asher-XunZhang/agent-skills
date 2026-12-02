@@ -1,0 +1,15 @@
+{
+  "name": "codex-feishu-notify",
+  "version": "1.3.0",
+  "description": "Local Codex completion results to Feishu, with rich text and media",
+  "python": ">=3.9",
+  "platforms": [
+    "Windows-TaskScheduler",
+    "macOS-launchd",
+    "Linux-systemd-user"
+  ],
+  "tested_cli_version": "1.0.100",
+  "runtime_data_included": false,
+  "based_on": "1.1.2",
+  "baseline_zip_sha256": "d82579e3c420ccf0644d65aceac0853adb953ba2228b693dc8a08175b10cee57"
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Codex 飞书完成通知"
+  short_description: "安装通用完成通知，自动转发 Codex 详细结果、图片和附件到飞书"
+  default_prompt: "使用 $codex-feishu-notify 安装并配置本机 Codex 完成通知，把详细结果、图片和附件发到我的飞书。"

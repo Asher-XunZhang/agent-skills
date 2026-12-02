@@ -1,0 +1,4 @@
+interface:
+  display_name: "替换为技能名称"
+  short_description: "替换为清楚的技能用途、适用场景及能够完成的具体工作"
+  default_prompt: "请使用 $replace-with-skill-name 完成这项工作。"
