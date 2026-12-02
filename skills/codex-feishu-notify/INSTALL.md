@@ -53,4 +53,4 @@ Windows 使用任务计划程序；macOS 使用 launchd；Linux 使用用户级 
 
 ## v1.3.1 发布整理
 
-通知运行代码与 v1.3.0 保持相同。修复 Windows 下测试比较 Python 字典转义显示的问题，改为直接检查消息正文；补充兼容说明和许可证。三平台 CI 只运行离线测试，不把旧版实机记录算作当前版实机验收。详见 [COMPATIBILITY.md](COMPATIBILITY.md)。
+修复新会话文件修改时间较早时可能漏掉首条完成结果的问题，改为首次从头读取并按事件时间过滤历史，保留已知偏移。另修复 Windows 测试比较 Python 字典转义显示的问题，改为直接检查消息正文；补充兼容说明和许可证。三平台 CI 只运行离线测试，不把旧版实机记录算作当前版实机验收。详见 [COMPATIBILITY.md](COMPATIBILITY.md)。

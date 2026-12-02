@@ -2,6 +2,7 @@ import datetime as dt
 import base64
 import importlib.util
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -85,6 +86,19 @@ class NotificationsTest(unittest.TestCase):
             stream.write("\n")
         self.watcher.scan()
         self.assertEqual(len(self.watcher.state["pending"]), 1)
+
+    def test_old_file_mtime_does_not_hide_a_new_completion(self):
+        path = self.file()
+        old = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)).isoformat()
+        self.append_done(path, turn="old", text="historical-only", when=old)
+        self.append_done(path, turn="fresh", text="fresh-completion")
+        # Filesystem timestamps may lag the wall clock or survive a restore.
+        os.utime(path, (1, 1))
+        self.watcher.scan()
+        self.watcher.deliver()
+        self.assertEqual(len(self.sent), 1)
+        self.assertIn("fresh-completion", str(self.sent[0][0]))
+        self.assertNotIn("historical-only", str(self.sent[0][0]))
 
     def test_chunk_retry_keeps_already_delivered_part(self):
         path = self.file()

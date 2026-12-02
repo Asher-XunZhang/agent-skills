@@ -28,7 +28,7 @@
           "id": "macos",
           "compatible": true,
           "verification": "historical-only",
-          "notes": "1.3.0 已完成 macOS launchd、受保护目录和飞书回读验收；1.3.1 运行代码相同，只调整测试和发布文档，未重做真实发送。CI 仅执行离线测试。"
+          "notes": "1.3.0 已完成 macOS 后台及飞书附件验收；1.3.1 修复新会话发现时的 mtime 边界，当前仅做离线测试，未重做真实发送。"
         },
         {
           "id": "windows",
@@ -61,7 +61,7 @@
       ],
       "artifact": {
         "filename": "00-00-codex-feishu-notify-v1.3.1.zip",
-        "sha256": "1b470df22355f7f73bdcc870f635660f3b44f6cff9f70f9d27b7c4683ed9cc07"
+        "sha256": "d9c3a47bf71264bbabef72438ae2de0775b773999066afa0db168454896182b6"
       }
     }
   ]

@@ -210,7 +210,10 @@ class Watcher:
                 return
             offset = self.seed_offsets.get(file_key, {}).get("offset")
             if offset is None:
-                offset = 0 if stat.st_mtime >= timestamp(self.state["armed_at"]) else stat.st_size
+                # Filesystem mtime can lag the clock or be preserved on restore.
+                # Filter by completion timestamps below, never skip new events
+                # based only on a newly discovered file's mtime.
+                offset = 0
             tracked = dict(meta, offset=offset)
             self.state["files"][file_key] = tracked
         if stat.st_size < tracked["offset"]:
