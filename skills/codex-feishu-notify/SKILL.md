@@ -25,6 +25,8 @@ description: 安装、配置、检查或停用本机 Codex 完成通知，自动
 
 卸载后台服务用 `uninstall`，默认保留本地队列；用户明确要求清除通知数据时才加 `--purge-data`。飞书凭证、其他 Skill、Codex 会话均保留。要移除本 Skill，另行删除其已安装目录即可。
 
+平台细节及实机、离线和历史验证范围见 [COMPATIBILITY.md](COMPATIBILITY.md)。
+
 ## 行为与边界
 
 - “完成”指 Codex **每轮**生成最终答复，不推断整个项目是否完成，也不额外总结。排除子代理。检测到支持发送登记的 cc-connect 后，按 `thread_id + turn_id` 去重；同一会话可以在桌面和飞书间交替使用。旧桥接没有登记协议时，保留原版的会话来源过滤。详见 [references/bridge-integration.md](references/bridge-integration.md)。

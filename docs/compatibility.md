@@ -4,7 +4,7 @@
 
 | 技能 | macOS | Windows | Linux |
 | --- | --- | --- | --- |
-| codex-feishu-notify 1.3.0 | 提供支持；已做 launchd 后台和真实飞书附件验收 | 提供支持；1.1.2 有实机记录，1.3.0 尚未完成服务与飞书实机验收 | 提供支持；1.3.0 尚未完成 systemd 与飞书实机验收 |
+| codex-feishu-notify 1.3.1 | 提供支持；实机记录属于 1.3.0，当前版未重做真实发送 | 提供支持；1.1.2 有实机记录，1.3.1 尚未完成服务与飞书实机验收 | 提供支持；1.3.1 尚未完成 systemd 与飞书实机验收 |
 
 验证细节见[技能验证记录](../skills/codex-feishu-notify/references/validation.md)。GitHub Actions 在三种系统运行的内容是离线单元测试，不包含账号授权、系统服务注册或真实消息发送。
 

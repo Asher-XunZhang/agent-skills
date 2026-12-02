@@ -8,7 +8,7 @@
 
 | 技能 | 当前版本 | 功能 | 平台与验证 |
 | --- | --- | --- | --- |
-| [codex-feishu-notify](skills/codex-feishu-notify/SKILL.md) | 1.3.0 | 自动把本机 Codex 最终答复、图片和文件发到飞书；支持分卷与独立重试 | Windows / macOS / Linux 提供兼容实现；macOS 已实机验收，其他平台范围见[兼容表](docs/compatibility.md) |
+| [codex-feishu-notify](skills/codex-feishu-notify/SKILL.md) | 1.3.1 | 自动把本机 Codex 最终答复、图片和文件发到飞书；支持分卷与独立重试 | Windows / macOS / Linux 提供兼容实现；当前版均需区分离线测试与历史实机记录，范围见[兼容表](docs/compatibility.md) |
 
 完整机器可读索引见 [catalog.json](catalog.json)。兼容声明与实机验证分别记录，CI 通过也不代表已验证后台服务和真实飞书发送。
 
@@ -18,7 +18,7 @@
 
 > 请从 https://github.com/Asher-XunZhang/agent-skills 安装 skills/codex-feishu-notify，然后帮我配置飞书完成通知，需要扫码时告诉我。
 
-也可下载 [codex-feishu-notify v1.3.0](https://github.com/Asher-XunZhang/agent-skills/releases/tag/codex-feishu-notify-v1.3.0) 的 ZIP，解压后阅读 [INSTALL.md](skills/codex-feishu-notify/INSTALL.md)。安装技能与启用通知是两个步骤；首次使用要配置自己的应用和接收人。
+也可下载 [codex-feishu-notify v1.3.1](https://github.com/Asher-XunZhang/agent-skills/releases/tag/codex-feishu-notify-v1.3.1) 的 ZIP，解压后阅读 [INSTALL.md](skills/codex-feishu-notify/INSTALL.md)。安装技能与启用通知是两个步骤；首次使用要配置自己的应用和接收人。
 
 安装、升级和版本固定方法见[安装指南](docs/installation.md)。
 

@@ -154,7 +154,8 @@ class DeliveredAttachmentsTest(unittest.TestCase):
         text = "```sh\ncat {}\n```\n位置：`{}:12`\n[网站](https://example.com/report.csv)".format(self.report, self.report)
         parts = self.parts(text)
         self.assertEqual([p["kind"] for p in parts], ["post"])
-        self.assertIn("cat {}".format(self.report), str(parts[0]))
+        text = "\n".join(block.get("text", "") for row in parts[0]["content"]["zh_cn"]["content"] for block in row)
+        self.assertIn("cat {}".format(self.report), text)
         self.assertIn("https://example.com/report.csv", str(parts[0]))
 
     def test_directory_link_becomes_zip_without_hidden_files_or_symlinks(self):

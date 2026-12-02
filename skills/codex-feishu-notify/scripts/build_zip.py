@@ -9,7 +9,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 FILES = (
-    "SKILL.md", "INSTALL.md", "package.json", "install.command", "agents/openai.yaml",
+    "LICENSE", "COMPATIBILITY.md", "SKILL.md", "INSTALL.md", "package.json", "install.command", "agents/openai.yaml",
     "references/setup.md", "references/operations.md", "scripts/manage.py",
     "scripts/notify.py", "scripts/format_result.py", "scripts/test_notify.py",
     "scripts/test_manage.py", "scripts/build_zip.py", "install.ps1",

@@ -50,3 +50,7 @@ Windows 使用任务计划程序；macOS 使用 launchd；Linux 使用用户级 
 本机文件超过 20 MiB 时自动分卷，并发送 SHA-256 清单和还原脚本。下载到同一目录，macOS/Linux 执行 `python3 restore_attachments.py`，Windows 执行 `python -X utf8 restore_attachments.py`。每个附件独立重试，失败不会卡住后面的文件；升级保留旧队列和已送达回执。正文中的已知 Token 用量折叠块不再透传到飞书。
 
 仍基于 v1.1.2 兼容基础，保留现有应用、接收人、平台服务及每轮桥接去重。升级后用 `doctor` 检查；历史阻塞项可执行 `retry`，不会重发已确认送达部分。
+
+## v1.3.1 发布整理
+
+通知运行代码与 v1.3.0 保持相同。修复 Windows 下测试比较 Python 字典转义显示的问题，改为直接检查消息正文；补充兼容说明和许可证。三平台 CI 只运行离线测试，不把旧版实机记录算作当前版实机验收。详见 [COMPATIBILITY.md](COMPATIBILITY.md)。
