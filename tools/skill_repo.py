@@ -22,6 +22,9 @@ VERSION = re.compile(r'^\d+\.\d+\.\d+(?:-[a-z0-9.-]+)?$')
 PATTERNS = {
     'personal-home-path': re.compile(r'/(?:Users|home)/[A-Za-z0-9._-]+(?:/|\b)'),
     'windows-home-path': re.compile(r'\b[A-Za-z]:[\\/]+Users[\\/]+[A-Za-z0-9._-]+'),
+    'macos-private-temp-path': re.compile(r'/(?:private/)?var/folders/[A-Za-z0-9_-]+/'),
+    'private-network-address': re.compile(r'(?<![\d.])(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(?![\d.])'),
+    'private-service-url': re.compile(r'https?://[A-Za-z0-9.-]+\.(?:internal|intranet|corp)(?=[:/\s]|$)'),
     'real-feishu-id': re.compile(r'\b(?:ou|oc|cli)_[0-9a-fA-F]{12,}\b'),
     'credential-token': re.compile(r'\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{20,}|AKIA[A-Z0-9]{16})\b'),
     'private-key': re.compile(r'-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----'),
@@ -111,6 +114,12 @@ def manifest(folder):
 
 def validate(entries):
     errors = []
+    # Ignored local build/dependency directories are not scanned. Reject them
+    # if force-added to Git so they cannot bypass the publication gate in CI.
+    if (ROOT / '.git').exists():
+        tracked = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode('utf-8').split('\0')
+        errors.extend(name + ': generated/private directory cannot be published' for name in tracked
+                      if name and any(part in SKIP_DIRS for part in PurePosixPath(name).parts))
     declared = {entry['name'] for entry in entries}
     actual = {p.name for p in (ROOT / 'skills').iterdir() if p.is_dir()}
     if declared != actual:

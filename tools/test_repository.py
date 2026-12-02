@@ -11,6 +11,9 @@ class PublishGateTest(unittest.TestCase):
         cases = [b'/Us' + b'ers/alice/private/report.txt',
                  b'C:\\Us' + b'ers\\alice\\report.txt',
                  b'ghp_' + b'a' * 30,
+                 b'/var/' + b'folders/ab/private-file',
+                 b'10.' + b'1.2.3',
+                 b'https://service' + b'.internal/api',
                  b'ou_' + b'1a' * 16,
                  b'-----BEGIN ' + b'OPENSSH PRIVATE KEY-----',
                  b'access_token = "' + b'a' * 32 + b'"']
@@ -70,3 +73,12 @@ class PublishGateTest(unittest.TestCase):
                 output=root/'demo.zip'
                 skill_repo.generic_build(entry,output)
                 skill_repo.verify_archive(entry,output)
+
+    def test_force_added_ignored_directory_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / '.git').mkdir()
+            (root / 'skills').mkdir()
+            with mock.patch.object(skill_repo, 'ROOT', root), mock.patch.object(skill_repo.subprocess, 'check_output', return_value=b'dist/private.json\0'):
+                with self.assertRaisesRegex(ValueError, 'generated/private directory'):
+                    skill_repo.validate([])
