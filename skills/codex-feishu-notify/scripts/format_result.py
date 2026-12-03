@@ -16,7 +16,7 @@ INLINE = re.compile(r"(`+)(.+?)\1")
 TABLE_RULE = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$")
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff"}
 MAX_DIRECTORY_FILES = 1000
-MAX_DIRECTORY_BYTES = 20 * 1024 * 1024
+MAX_DIRECTORY_BYTES = 1024 * 1024 * 1024
 BARE_PATH = re.compile(r'(?<![\w:/\\])(?:file://|[A-Za-z]:[\\/]|~?/|\\\\)[^\s`<>"\']+')
 FILE_EXTENSIONS = {".svg", ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
                    ".log", ".jsonl", ".yaml", ".yml", ".toml", ".sh", ".py", ".ipynb", ".parquet", ".zst",
@@ -95,7 +95,7 @@ def clean_result(text, cwd=""):
                 kind = "file" if Path(parsed.path).suffix.lower() in {".svg", ".heic", ".avif"} else "image"
                 item = {"kind": kind, "source": target, "label": label or "图片"}
                 add_media(item)
-                return "{}：{}（随消息发送；[原图链接]({})）".format("图片" if kind == "image" else "附件", label or "图片", target)
+                return "{}：{}（[原图链接]({})）".format("图片" if kind == "image" else "附件", label or "图片", target)
             return original
         if not (drive_path or source_location) and parsed.scheme not in ("", "file"):
             return "{}（`{}`）".format(label, target)
@@ -365,7 +365,7 @@ def archive_directory(source, destination):
         raise
 
 
-def prepare_parts(event, root, size=3000, include_thread_id=False):
+def prepare_parts(event, root, size=3000, include_thread_id=False, settings=None):
     root = Path(root)
     result, media = clean_result(event.get("result", ""), event.get("cwd", ""))
     attachments, notices = [], []
@@ -375,7 +375,16 @@ def prepare_parts(event, root, size=3000, include_thread_id=False):
     for index, item in enumerate(media):
         source = item["source"]
         if urlsplit(source).scheme in ("http", "https"):
-            attachments.append(dict(item))
+            from bundle_transport import fetch_remote
+            name = Path(unquote(urlsplit(source).path)).name or "remote-attachment"
+            destination = staging / ("{:02d}-".format(index) + name[-160:])
+            event["media_dir"] = str(staging)
+            try:
+                fetch_remote(source, destination, settings)
+                attachments.append(dict(item, source=str(destination), original_name=name))
+            except (OSError, ValueError) as error:
+                notices.append("远程图片未附上：{}；保留原链接。".format(item["label"]))
+                event["attachment_issues"].append({"source": source, "reason": "remote_download_failed"})
             continue
         path = Path(source)
         destination = None
@@ -397,7 +406,8 @@ def prepare_parts(event, root, size=3000, include_thread_id=False):
             else:
                 shutil.copyfile(path, destination)
             destination.chmod(0o600)
-            attachments.append(dict(item, kind="file" if directory else item["kind"], source=str(destination)))
+            attachments.append(dict(item, kind="file" if directory else item["kind"], source=str(destination),
+                                    original_name=path.name + (".zip" if directory else ""), directory_archive=directory))
         except DirectoryAttachmentError as error:
             notices.append("目录未附上：{}（{}）".format(item["label"], error))
             event["attachment_issues"].append({"source": str(path), "reason": "directory_limit" if isinstance(error, DirectoryLimitError) else "directory_not_artifact"})

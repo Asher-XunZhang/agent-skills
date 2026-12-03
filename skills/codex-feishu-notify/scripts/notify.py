@@ -18,6 +18,9 @@ import uuid
 
 from format_result import cleanup_media, prepare_parts
 from attachment_transport import prepare_transport, progress
+from bundle_transport import prepare_bundle
+from drive_delivery import prepare_cloud
+from lark_client import DeliveryError, run_cli
 from bridge_delivery import BridgeDelivery
 from platform_support import FileLock, hidden_process, runtime_default
 
@@ -66,20 +69,12 @@ def legacy_message_parts(event, size=3000):
 
 
 def send_message(settings, message, key):
-    environment = os.environ.copy()
-    if settings.get("proxy"):
-        for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
-            environment[name] = settings["proxy"]
-        environment["NO_PROXY"] = "localhost,127.0.0.1,::1"
-    command = [settings["lark_cli"]]
-    if settings.get("profile"):
-        command.extend(["--profile", settings["profile"]])
-    command.extend(["im", "+messages-send", "--as", "bot",
+    command = ["im", "+messages-send", "--as", "bot",
                "--chat-id" if settings.get("recipient_type") == "chat" else "--user-id", settings["recipient_id"],
-               "--idempotency-key", hashlib.sha256(key.encode()).hexdigest()[:40]])
+               "--idempotency-key", hashlib.sha256(key.encode()).hexdigest()[:40]]
     directory, payload = None, None
-    if message["kind"] == "post":
-        command.extend(["--msg-type", "post", "--content", "-"])
+    if message["kind"] in ("post", "interactive"):
+        command.extend(["--msg-type", message["kind"], "--content", "-"])
         payload = json.dumps(message["content"], ensure_ascii=False)
     elif message["kind"] in ("image", "file"):
         source = message["source"]
@@ -92,36 +87,11 @@ def send_message(settings, message, key):
     else:
         command.extend(["--text", "-"])
         payload = message["text"]
-    completed = subprocess.run(command, input=payload, text=True, capture_output=True,
-                               cwd=directory, env=environment, timeout=90, encoding="utf-8", **hidden_process())
-    response = None
-    for output in (completed.stdout, completed.stderr):
-        try:
-            candidate = json.loads(output)
-            if isinstance(candidate, dict):
-                response = candidate
-                break
-        except ValueError:
-            pass
-    if response is None:
-        detail = re.sub(r'(?i)(bearer\s+|(?:access_token|app_secret|refresh_token)[\"\s:=]+)[^\s,\"}]+',
-                        r'\1[REDACTED]', (completed.stderr or completed.stdout or "no output"))
-        raise DeliveryError("lark-cli exit {}: {}".format(completed.returncode, detail[:400]),
-                            blocked=completed.returncode == 10)
-    if completed.returncode or response.get("ok") is not True:
-        error = response.get("error", {})
-        raise DeliveryError("lark-cli exit {}: {} {}".format(
-            completed.returncode, error.get("type", ""), error.get("message", "")), blocked=completed.returncode == 10)
-    message_id = response.get("data", response).get("message_id")
+    response = run_cli(settings, command, payload=payload, cwd=directory)
+    message_id = response.get("message_id")
     if not message_id:
         raise DeliveryError("lark-cli returned success without message_id")
     return message_id
-
-
-class DeliveryError(RuntimeError):
-    def __init__(self, message, blocked=False):
-        super().__init__(message)
-        self.blocked = blocked
 
 
 class Watcher:
@@ -272,7 +242,7 @@ class Watcher:
     def deliver(self):
         for key, event in list(self.state["pending"].items()):
             # Old queues must migrate even if the oversized legacy part exhausted retries.
-            if event.get("transport_version") == 1 and (event.get("blocked") or time.time() < event.get("next_retry", 0)):
+            if event.get("transport_version") in (1, 2) and (event.get("blocked") or time.time() < event.get("next_retry", 0)):
                 continue
             try:
                 if event["next_part"] == 0 and not event.get("message_ids"):
@@ -295,11 +265,14 @@ class Watcher:
                                                    for text in legacy_message_parts(event)]
                     else:
                         event["rendered_parts"] = prepare_parts(
-                            event, self.root, include_thread_id=self.settings.get("include_thread_id", False))
+                            event, self.root, include_thread_id=self.settings.get("include_thread_id", False), settings=self.settings)
                     self.dirty = True
                     self.save()
                 force_retry = event.get("next_retry", 0) == 0
-                prepare_transport(event, self.root)
+                if event.get("transport_version") == 1:
+                    prepare_transport(event, self.root)  # Frozen legacy delivery remains resumable.
+                else:
+                    prepare_bundle(event, self.root)
                 progress(event)
                 self.dirty = True
                 self.save()
@@ -320,12 +293,21 @@ class Watcher:
                         self.save()
                         return
                     try:
-                        message_id = self.sender(self.settings, part, delivery_key)
+                        message = part
+                        if part["kind"] == "cloud":
+                            def checkpoint():
+                                self.dirty = True
+                                self.save()
+                            message = prepare_cloud(self.settings, event, part, checkpoint)
+                            if self.should_stop():
+                                self.save()
+                                return
+                        message_id = self.sender(self.settings, message, delivery_key)
                         if not message_id:
                             raise DeliveryError("Missing message_id")
                         event["part_receipts"][delivery_key] = message_id
                         event["part_failures"].pop(delivery_key, None)
-                    except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+                    except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
                         attempts = (failure.get("attempts") or 0) + 1
                         gate = bool(getattr(error, "blocked", False))
                         event["part_failures"][delivery_key] = {
@@ -347,6 +329,7 @@ class Watcher:
                                            "attachments_discovered": event.get("attachments_discovered", 0),
                                            "attachment_issues": event.get("attachment_issues", []),
                                            "multipart_files": event.get("multipart_files", []),
+                                           "bundle": event.get("bundle"), "cloud_uploads": event.get("cloud_uploads", {}),
                                            "delivery_parts": [{"kind": p["kind"], "name": Path(p.get("source", "")).name,
                                                                "message_id": event["part_receipts"][p["delivery_key"]]}
                                                               for p in parts]}
@@ -359,7 +342,7 @@ class Watcher:
                     import shutil
                     shutil.rmtree(test_input)
                 LOG.info("Delivered completion thread=%s parts=%s", event.get("thread_id"), len(parts))
-            except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+            except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
                 event["attempts"] += 1
                 event["next_retry"] = time.time() + min(300, 5 * 2 ** min(event["attempts"], 6))
                 event["last_error"] = str(error)[:500]

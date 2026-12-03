@@ -8,7 +8,7 @@
 python <skill-installer目录>/scripts/install-skill-from-github.py \
   --repo Asher-XunZhang/agent-skills \
   --path skills/codex-feishu-notify \
-  --ref codex-feishu-notify-v1.3.1
+  --ref codex-feishu-notify-v1.4.0
 ```
 
 `<skill-installer目录>` 是当前环境实际提供的系统技能目录，不是本仓库的一部分。固定 Tag 便于复现；日常跟随源码可用 `--ref main`。安装目标遵循当前 `CODEX_HOME`，没有设置时使用 `~/.codex`。下一轮对话可发现新技能。

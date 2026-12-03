@@ -100,3 +100,11 @@ python3 -B scripts/manage.py test --with-media
 用户不希望授予此权限时，可把要交付的文件复制到后台可读的项目目录或通知媒体暂存目录，再在最终答复中引用副本；原目录内的未来新文件不会因此自动变得可读。不要修改 Codex 的 notify、Stop hook 或权限数据库来规避系统授权。
 
 授权后用 `start` 重启通知服务，并向已配置的本人窗口发送一次引用真实受限目录文件的测试，再读回附件内容校验。`test --with-media` 的临时测试图片可验证上传通道，但不能证明“文稿”目录已经可读。队列记录为已发送但附有权限遗漏提示的旧通知不会自动重发，应在用户要求时针对具体文件补发。
+
+## 单包与云盘大包（v1.4.0）
+
+小包仍只需机器人发送和文件上传权限。超限包使用 CLI 用户身份上传云盘，需要用户授权 `drive:file:upload drive:drive.metadata:readonly`；验收下载还需 `drive:file:download`，创建专用文件夹还需 `space:folder:create`，后台续期包含 `offline_access`。仅为云盘交付无需申请日历、邮件或其他业务域。
+
+按 `lark-shared` 的 split-flow 流程引导本人完成必要用户授权，并说明应用后台也需开放对应 scope。配置 `install --drive-folder-token <FOLDER_TOKEN>` 后复用该目录。本人私聊可使用自己的根目录；群或其他人需操作者先选择对接收人可读的目录，使用 `--drive-shared-folder` 记录该意图，不自动公开资源或转移 owner。
+
+云盘身份检查、不可读接收人、结果不明和两类真实测试见 [operations.md](operations.md)。

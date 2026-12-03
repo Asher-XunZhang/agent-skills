@@ -225,7 +225,7 @@ class InstallationTest(unittest.TestCase):
         with mock.patch.object(manage.sys, "platform", "linux"):
             text = manage.service_spec(self.base / "name % $value").decode()
         self.assertIn("name %% $$value", text)
-        self.assertIn("TimeoutStopSec=110", text)
+        self.assertIn("TimeoutStopSec=810", text)
         self.assertNotIn("sh -c", text)
 
     def test_end_to_end_watcher_subprocess_sends_fixture_and_stops_cleanly(self):
@@ -270,12 +270,12 @@ class InstallationTest(unittest.TestCase):
                 time.sleep(0.1)
             self.assertTrue(state.get("sent"))
             delivery = next(iter(state["sent"].values()))
-            self.assertEqual(delivery["formats"], ["post", "image", "file"])
-            self.assertEqual(len(delivery["message_ids"]), 3)
+            self.assertEqual(delivery["formats"], ["post", "file"])
+            self.assertEqual(len(delivery["message_ids"]), 2)
             self.assertIn(queued["key"], state["sent"])
             captured = (self.root / "captured.jsonl").read_text(encoding="utf-8")
             self.assertIn("中文与 emoji：🙂", captured)
-            self.assertEqual(len(captured.splitlines()), 3)
+            self.assertEqual(len(captured.splitlines()), 2)
             (self.root / "stop.request").touch()
             stdout, stderr = process.communicate(timeout=8)
             self.assertEqual(process.returncode, 0, stderr.decode())

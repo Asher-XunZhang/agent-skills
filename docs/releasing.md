@@ -15,14 +15,14 @@ python tools/skill_repo.py build codex-feishu-notify
 提交、审查并推送后，等待同一提交的三平台 CI 结束。再在该提交打版本 Tag，上传核对过的产物：
 
 ```sh
-git tag -a codex-feishu-notify-v1.3.1 -m "Release codex-feishu-notify 1.3.1"
-git push origin codex-feishu-notify-v1.3.1
-gh release create codex-feishu-notify-v1.3.1 \
+git tag -a codex-feishu-notify-v1.4.0 -m "Release codex-feishu-notify 1.4.0"
+git push origin codex-feishu-notify-v1.4.0
+gh release create codex-feishu-notify-v1.4.0 \
   --verify-tag \
-  --title "codex-feishu-notify v1.3.1" \
+  --title "codex-feishu-notify v1.4.0" \
   --notes-file <发布说明文件> \
-  dist/00-00-codex-feishu-notify-v1.3.1.zip \
-  dist/00-00-codex-feishu-notify-v1.3.1.zip.sha256 \
+  dist/00-00-codex-feishu-notify-v1.4.0.zip \
+  dist/00-00-codex-feishu-notify-v1.4.0.zip.sha256 \
   LICENSE
 ```
 

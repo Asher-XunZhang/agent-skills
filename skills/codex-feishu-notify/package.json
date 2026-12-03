@@ -1,7 +1,7 @@
 {
   "name": "codex-feishu-notify",
-  "version": "1.3.1",
-  "description": "Local Codex completion results to Feishu, with rich text and media",
+  "version": "1.4.0",
+  "description": "One ZIP per Codex result; large bundles use private Feishu Drive links",
   "python": ">=3.9",
   "platforms": [
     "Windows-TaskScheduler",

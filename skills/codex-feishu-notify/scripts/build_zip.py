@@ -16,6 +16,7 @@ FILES = (
     "scripts/platform_support.py", "scripts/windows_service.ps1",
     "references/bridge-integration.md", "scripts/bridge_delivery.py", "scripts/test_bridge_delivery.py",
     "scripts/test_paths.py", "scripts/test_platform.py", "references/validation.md",
+    "scripts/bundle_transport.py", "scripts/drive_delivery.py", "scripts/lark_client.py", "scripts/test_bundle.py",
     "scripts/attachment_transport.py", "scripts/restore_attachments.py", "scripts/test_attachments.py",
 )
 

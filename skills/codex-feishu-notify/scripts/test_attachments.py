@@ -80,6 +80,7 @@ class AttachmentDeliveryTest(unittest.TestCase):
         watcher = self.watcher(sender)
         event = self.event()
         event.update(next_part=0, message_ids=[], attempts=0, next_retry=0, blocked=False)
+        prepare_transport(event, self.root)  # Already-frozen v1.3 queues keep their original receipts.
         watcher.state['pending']['fixture'] = event
         watcher.deliver()
         self.assertIn('fixture:2', attempts)

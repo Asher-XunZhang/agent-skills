@@ -188,7 +188,7 @@ def service_spec(root):
     if sys.platform == "darwin":
         return plistlib.dumps({"Label": LABEL, "ProgramArguments": args, "RunAtLoad": True,
             "KeepAlive": {"SuccessfulExit": False}, "ThrottleInterval": 10, "ProcessType": "Background",
-            "Umask": 0o077, "ExitTimeOut": 110,
+            "Umask": 0o077, "ExitTimeOut": 810,
             "EnvironmentVariables": {"HOME": str(Path.home()),
                 "PATH": "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:" + str(Path.home() / ".local/bin")},
             "StandardOutPath": str(root / "launchd.stdout.log"),
@@ -198,7 +198,7 @@ def service_spec(root):
         return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%").replace("$", "$$") + '"'
     return ("[Unit]\nDescription=Codex result notifications to Feishu\nAfter=network-online.target\n\n"
             "[Service]\nType=simple\nExecStart=" + " ".join(quoted(v) for v in args) +
-            "\nRestart=on-failure\nRestartSec=10\nTimeoutStopSec=110\nUMask=0077\n"
+            "\nRestart=on-failure\nRestartSec=10\nTimeoutStopSec=810\nUMask=0077\n"
             "Environment=" + quoted("HOME=" + str(Path.home())) + "\n\n[Install]\nWantedBy=default.target\n").encode()
 
 
@@ -224,7 +224,7 @@ def stop(root):
         windows_service(root, "disable")
         if root.exists():
             (root / "stop.request").touch()
-        deadline = time.monotonic() + 110
+        deadline = time.monotonic() + 810
         while lock_held(root):
             if time.monotonic() > deadline:
                 raise RuntimeError("通知进程尚未退出；已禁用自动启动并保留状态，请检查日志。")
@@ -236,11 +236,11 @@ def stop(root):
     if path.exists():
         if sys.platform == "darwin":
             subprocess.run(["launchctl", "bootout", "gui/" + str(os.getuid()), str(path)],
-                           capture_output=True, timeout=120)
+                           capture_output=True, timeout=820)
         else:
             subprocess.run(["systemctl", "--user", "disable", "--now", NAME + ".service"],
-                           capture_output=True, timeout=120)
-    deadline = time.monotonic() + 110
+                           capture_output=True, timeout=820)
+    deadline = time.monotonic() + 810
     while lock_held(root):
         if time.monotonic() > deadline:
             raise RuntimeError("通知进程尚未退出；未改写代码或状态，请检查进程与服务日志。")
@@ -266,7 +266,7 @@ def start(root):
     if sys.platform == "darwin":
         domain = "gui/" + str(os.getuid())
         # unload first so a modified plist (notably EnvironmentVariables) is reloaded.
-        subprocess.run(["launchctl", "bootout", domain, str(path)], capture_output=True, timeout=120)
+        subprocess.run(["launchctl", "bootout", domain, str(path)], capture_output=True, timeout=820)
         for attempt in range(3):
             p = subprocess.run(["launchctl", "bootstrap", domain, str(path)], capture_output=True, text=True)
             if p.returncode == 0:
@@ -330,7 +330,8 @@ def install(root, codex_home, args):
         windows_service(root, "secure")
     write_json(root / "runtime-owner.json", {"name": NAME, "runtime": str(root)})
     for name in ("notify.py", "format_result.py", "platform_support.py", "bridge_delivery.py",
-                 "attachment_transport.py", "restore_attachments.py"):
+                 "attachment_transport.py", "restore_attachments.py", "bundle_transport.py",
+                 "lark_client.py", "drive_delivery.py"):
         shutil.copyfile(SOURCE / "scripts" / name, root / name)
         (root / name).chmod(0o600)
     settings = dict(old, codex_home=str(codex_home), lark_cli=cli, recipient_id=recipient,
@@ -342,6 +343,10 @@ def install(root, codex_home, args):
         settings["profile"] = args.profile
     if args.proxy is not None:
         settings["proxy"] = args.proxy
+    if getattr(args, "drive_folder_token", None) is not None:
+        settings["drive_folder_token"] = args.drive_folder_token
+    if getattr(args, "drive_shared_folder", False):
+        settings["drive_shared_folder"] = True
     write_json(root / "settings.json", settings)
     baseline(root, codex_home, reset=bool(old.get("codex_home") and old["codex_home"] != str(codex_home)))
     if not args.no_start:
@@ -376,6 +381,10 @@ def doctor(root):
         "sessions_present": (Path(settings.get("codex_home", "")) / "sessions").is_dir(),
         "lark_cli": cli, "profile": settings.get("profile", ""), "app_configured": bool(auth.get("appId")),
         "bot_available": auth.get("identities", {}).get("bot", {}).get("available", False),
+        "attachment_policy": "single-zip-or-drive", "drive_identity": "user",
+        "drive_folder_configured": bool(settings.get("drive_folder_token")),
+        "cloud_uploads_pending": sum(bool(e.get("cloud_uploads")) for e in pending.values()),
+        "cloud_uploads_uncertain": sum(any(r.get("uncertain") or r.get("uploading") for r in e.get("cloud_uploads", {}).values()) for e in pending.values()),
         "pending": len(pending), "blocked": sum(bool(e.get("blocked")) for e in pending.values()),
         "recent_errors": [e["last_error"] for e in pending.values() if e.get("last_error")][-3:],
         "recent_attachment_issues": [dict(issue, observed_at=e.get("sent_at"), title=e.get("title")) for e in sorted(state.get("sent", {}).values(), key=lambda e: e.get("sent_at", 0))[-10:] for issue in e.get("attachment_issues", [])][-5:],
@@ -434,13 +443,13 @@ def test_image_png():
             + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''))
 
 
-def enqueue_test(root, with_media=False):
+def enqueue_test(root, with_media=False, cloud=False):
     if not load_json(root / "settings.json", {}).get("recipient_id"):
         raise RuntimeError("先完成 install，再发送测试。")
     token = uuid.uuid4().hex
     result = "**完成通知已接通**\n\n| 检查 | 结果 |\n| --- | --- |\n| 富文本 | 通过 |\n\n```text\n无需额外调用模型\n```"
     event = {"key": "setup-test:" + token, "title": "图文和附件测试", "test": True, "result": result}
-    if with_media:
+    if with_media or cloud:
         directory = root / "test-inputs" / token
         directory.mkdir(parents=True, mode=0o700)
         image = directory / "test.png"
@@ -448,11 +457,19 @@ def enqueue_test(root, with_media=False):
         report = directory / "test.csv"
         report.write_text("检查,结果\n附件,通过\n", encoding="utf-8")
         event["result"] += "\n\n![测试图片](<{}>)\n\n[测试附件](<{}>)".format(image, report)
+        if cloud:
+            large = directory / "synthetic-data.bin"
+            with large.open("wb") as stream:
+                for _ in range(32):
+                    stream.write(os.urandom(1024 * 1024))
+            large.chmod(0o600)
+            event["result"] += "\n\n[合成大附件](<{}>)".format(large)
+            event["title"] = "单一云盘结果包测试"
         event["test_input_dir"] = str(directory)
     inbox = root / "inbox"
     inbox.mkdir(mode=0o700, exist_ok=True)
     write_json(inbox / (token + ".json"), event)
-    return {"queued": True, "key": event["key"], "expected_types": ["post", "image", "file"] if with_media else ["post"]}
+    return {"queued": True, "key": event["key"], "expected_types": ["post", "cloud"] if cloud else (["post", "file"] if with_media else ["post"])}
 
 
 def setup(root, codex_home, args):
@@ -493,11 +510,14 @@ def main():
             command.add_argument("--install-cli", action="store_true")
         if name == "install":
             command.add_argument("--recipient-id")
+            command.add_argument("--drive-folder-token", help="超限 ZIP 上传目录；省略时本人私聊使用自己的云盘根目录")
+            command.add_argument("--drive-shared-folder", action="store_true", help="确认指定目录已对通知接收人共享；不修改权限")
             command.add_argument("--no-start", action="store_true", help="只写入隔离目录，不操作任何系统服务")
     for name in ("doctor", "start", "stop", "retry"):
         sub.add_parser(name)
     test = sub.add_parser("test", help="向已配置接收人发送一次测试（不调用模型）")
     test.add_argument("--with-media", action="store_true")
+    test.add_argument("--cloud", action="store_true", help="生成合成大附件，验证超限 ZIP 的云盘上传和单卡片通知")
     uninstall = sub.add_parser("uninstall")
     uninstall.add_argument("--purge-data", action="store_true", help="同时删除本通知运行数据；不删除飞书凭证或 Codex 会话")
     args = parser.parse_args()
@@ -515,7 +535,7 @@ def main():
     elif args.command == "doctor":
         result = doctor(root)
     elif args.command == "test":
-        result = enqueue_test(root, args.with_media)
+        result = enqueue_test(root, args.with_media, args.cloud)
     elif args.command == "start":
         if not (root / "settings.json").is_file():
             raise RuntimeError("先完成 install。")
